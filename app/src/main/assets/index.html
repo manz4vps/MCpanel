@@ -10,37 +10,121 @@ button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:11px 14p
 input,select,textarea{width:100%;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:8px;padding:11px;margin:4px 0}
 pre{background:#000;color:#d1d5db;height:45vh;overflow:auto;padding:10px;border-radius:10px;font:11px monospace;white-space:pre-wrap;word-break:break-all;margin:8px 0}
 .row{display:flex;align-items:center;gap:6px}.row span{flex:1;word-break:break-all}
+body{background:#0f172a}
+.top{position:sticky;top:0;z-index:4;height:56px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#0f172a;border-bottom:1px solid #1e293b}
+.top button{background:#1e293bb3;border:1px solid #33415599;border-radius:12px;width:38px;height:38px;padding:0}.top b{font-size:16px;font-weight:900}.top small{margin-left:auto}
+aside{position:fixed;top:0;bottom:0;left:0;width:min(84vw,292px);z-index:9;background:#0b1220;border-right:1px solid #334155;transform:translateX(-102%);transition:.3s;padding:12px;overflow:auto}
+.open aside{transform:none}#bd{display:none;position:fixed;inset:0;background:#0009;z-index:8}.open #bd{display:block}
+.brand{display:flex;gap:10px;align-items:center;font-size:15px;font-weight:900;margin:4px 4px 14px}
+.lbl{font-size:9px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#64748b;margin:10px 8px 4px;display:block}.card .lbl{margin:0}
+aside p{margin:0 0 4px;padding:13px 14px;border-radius:12px;color:#94a3b8;font-weight:700}aside p.on{background:#2563eb;color:#fff}
+.card{background:#141d2e;border-color:#33415580;border-radius:16px}.val{display:block;font-size:19px;font-weight:900;margin-top:4px;word-break:break-all}
+.hero{background:linear-gradient(135deg,#1e3a8a8c,#141d2e 55%);padding:18px}.hero h2{margin:4px 0}
+.chip{display:inline-block;border:1px solid #3b82f64d;background:#3b82f61a;color:#93c5fd;border-radius:99px;padding:5px 10px;margin:8px 4px 0 0;font-size:11px;font-weight:700}
+h3{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#cbd5e1;border-left:3px solid #3b82f6;padding-left:8px;margin:22px 2px 10px}
+.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.qa button{margin:0;background:#141d2e;border:1px solid #33415580;font-size:11px;padding:14px 2px}
+.srv{padding:0;overflow:hidden}.cover{height:92px;background:linear-gradient(135deg,#1e3a8a,#0f172a);text-align:right;padding:12px}.body{padding:14px}
+.badge{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.1em;padding:5px 10px;border-radius:8px;background:#334155}.badge.up{background:#059669}
+.bar{height:5px;background:#1e293b;border-radius:9px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:#38bdf8}
+.pw{display:flex}.pw button{flex:1;border:1px solid;padding:10px 4px}.pw .g{background:#10b98124;color:#34d399}.pw .s{background:#f59e0b24;color:#fbbf24}.pw .r{background:#ef444424;color:#f87171}
+.th .name{font-size:22px;font-weight:900}.dot{width:12px;height:12px;border-radius:9px;background:#64748b}.dot.up{background:#22c55e}.b{background:#2563eb}
+.term{position:relative;border:1px solid #334155;border-radius:12px;overflow:hidden;margin:12px 0 18px;background:#1e293b}
+.term pre{background:#0f172a;margin:0;border-radius:0;padding:14px;font-size:11px;line-height:1.3}
+.zoom{position:absolute;top:8px;right:8px;background:#1e293be6;border:1px solid #475569;border-radius:6px;font-size:10px;display:flex;align-items:center}.zoom button{background:none;margin:0;padding:6px 10px}
+.fab{position:absolute;right:16px;bottom:74px;display:flex;flex-direction:column}
+.cmd{display:flex;gap:6px;align-items:center;padding:8px;border-top:1px solid #334155}.cmd input{background:#1e293b;font-family:monospace;margin:0}.cmd button{width:40px;height:40px;padding:0;margin:0;flex:none}
 </style>
-<header><h1><svg width="34" height="34" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#1e3a8a"/><path fill="#4ade80" d="M54 20 86 37 54 54 22 37Z"/><path fill="#92400e" d="M22 37 54 54V90L22 73Z"/><path fill="#b45309" d="M86 37 54 54V90L86 73Z"/></svg><span>MC Panel<small id="sub"></small></span></h1><nav id="nav"></nav></header>
+<div class="top"><button onclick="menu(1)">☰</button><b id="title"></b><small id="sub"></small></div>
+<div id="bd" onclick="menu(0)"></div><aside><div class="brand"><svg width="34" height="34" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#1e3a8a"/><path fill="#4ade80" d="M54 20 86 37 54 54 22 37Z"/><path fill="#92400e" d="M22 37 54 54V90L22 73Z"/><path fill="#b45309" d="M86 37 54 54V90L86 73Z"/></svg><span>Manz4vps<small>PANEL</small></span></div><nav id="nav"></nav></aside>
 <main id="m"></main>
 <script>
 const $=i=>document.getElementById(i),c=(a,x='',y='')=>N.call(a,String(x),String(y)),j=(a,x)=>JSON.parse(c(a,x)||'[]');
-let tab='Dashboard',dir='',type=0,again=false;
+let tab='Home',dir='',type=0,again=false;
 function el(tag,text,cls,fn,p=$('m')){const e=document.createElement(tag);e.textContent=text;e.className=cls||'';if(fn)e.onclick=fn;p.appendChild(e);return e}
 function start(){if(c('start')=='eula'&&confirm('Setuju Minecraft EULA? (aka.ms/MinecraftEULA)'))c('eula')}
 function power(p){el('button','Start','g',start,p);el('button','Restart','s',()=>{again=true;c('cmd','stop')},p);el('button','Stop','r',()=>c('cmd','stop'),p);el('button','Kill','s',()=>confirm('Paksa matikan? Data bisa rusak.')&&c('kill'),p)}
 function row(name,fn,btns){const d=el('div','','card row');el('span',name,'',fn,d);btns.forEach(b=>el('button',b[0],b[1],b[2],d))}
+const menu=o=>document.body.classList.toggle('open',!!o),go=t=>{tab=t;menu(0);show();scrollTo(0,0)};
+function open_(n){const s=JSON.parse(c('state'));if(s.on&&s.server!=n)return alert('Stop server '+s.server+' dulu');if(s.server!=n){c('select',n);dir=''}go('Terminal')}
+function add(){const n=prompt('Nama server (huruf/angka)');if(n)open_(n)}
+function tile(g,label,id){const d=el('div','','card',0,g);el('span',label,'lbl',0,d);el('span','-','val',0,d).id=id}
+function cards(){const s=JSON.parse(c('state'));j('servers').forEach(n=>{const a=n==s.server,on=a&&s.on,d=el('div','','card srv',()=>open_(n));
+ el('span',on?'Online':'Offline','badge'+(on?' up':''),0,el('div','','cover',0,d));const b=el('div','','body',0,d);el('span',n,'val',0,b);el('small',a?s.ip+':'+s.port:'Game Server','',0,b);
+ const g=el('div','','grid',0,b);[['Memory',on?s.used+' / '+s.ram+' MB':'—',on?s.used/s.ram*100:0],['CPU',on?s.cpu+'%':'—',on?s.cpu:0]].forEach(v=>{const t=el('div','','',0,g);el('span',v[0],'lbl',0,t);el('b',v[1],'',0,t);el('i','','',0,el('div','','bar',0,t)).style.width=Math.min(v[2],100)+'%'})})}
 const pages={
-Dashboard(){power(el('div','','card'));const g=el('div','','grid');['Status','Alamat','RAM','Uptime','Disk kosong','Java'].forEach((t,i)=>{const d=el('div','','card',0,g);el('small',t,'',0,d);el('b','-','',0,d).id='v'+i});
- el('h3','Server');j('servers').forEach(n=>row(n,null,[['Pilih','',()=>{c('select',n);dir='';show()}]]));el('button','+ Server baru','',()=>{const n=prompt('Nama server');if(n){c('select',n);show()}})},
-Console(){power($('m'));el('pre','').id='log';const i=el('input','');i.placeholder='Ketik command lalu Enter';i.onkeydown=e=>{if(e.key=='Enter'){c('cmd',i.value);i.value=''}}},
-Files(){el('small','/'+dir);if(dir)el('button','⬆ Kembali','s',()=>{dir=dir.split('/').slice(0,-2).map(s=>s+'/').join('');show()});
- el('button','Upload','',()=>c('upload',dir));el('button','↻','s',show);el('button','File baru','s',()=>{const n=prompt('Nama file');if(n)edit(dir+n,'')});
- j('list',dir).forEach(f=>{const p=dir+f.n,b=[['✎','s',()=>{const n=prompt('Nama baru',f.n);if(n){c('rename',p,dir+n);show()}}],['✕','r',()=>{if(confirm('Hapus '+f.n+'?')){c('del',p);show()}}]];
- if(f.n.endsWith('.zip'))b.unshift(['Unzip','g',()=>confirm('Ekstrak di sini? File sama ditimpa.')&&c('unzip',p)]);
- row((f.d?'📁 ':'📄 ')+f.n,()=>{if(f.d){dir=p+'/';show()}else if(/\.(txt|ya?ml|json|properties|log|conf|toml)$/.test(f.n)){const r=c('read',p);if(r)edit(p,JSON.parse(r).t)}},b)})},
-Startup(){el('h3','Install server');const s=el('select','');['Paper','Purpur','Vanilla'].forEach(t=>el('option',t,'',0,s));s.value=['Paper','Purpur','Vanilla'][type];s.onchange=()=>type=s.selectedIndex;
- el('button','Lihat versi','',()=>c('versions',type));el('div','').id='ver';
- const st=JSON.parse(c('state'));[['ram','RAM (MB)'],['java','Java (17/21/25)'],['args','Argumen JVM']].forEach(k=>{el('small',k[1]);const i=el('input','');i.value=st[k[0]];i.onchange=()=>c('set',k[0],i.value)})},
+Home(){const h=el('div','','card hero');el('small','CONTROL CENTER','',0,h);el('h2','Halo, Admin','',0,h);el('small','Pantau dan kelola server Minecraft kamu.','',0,h);el('span','','chip',0,h).id='cs';el('span','','chip',0,h).id='co';
+ el('h3','Ringkasan');const g=el('div','','grid');tile(g,'Total Server','ts');tile(g,'Server Online','on');tile(g,'Disk Kosong','dk');tile(g,'Alamat','ad');
+ el('h3','Aksi Cepat');const q=el('div','','qa');el('button','+ Server','',add,q);['Terminal','File Manager','Startup'].forEach(t=>el('button',t,'',()=>go(t),q));
+ el('h3','Server Saya');cards()},
+Server(){el('button','+ Buat Server','',add);cards()},
+Terminal(){const h=el('div','','row th');el('i','','dot',0,h).id='dot';el('span',JSON.parse(c('state')).server,'name',0,h);
+ el('button','Start','b',start,h);el('button','Restart','s',()=>{again=true;c('cmd','stop')},h);el('button','Stop','r',()=>{if(stopped&&Date.now()-stopped<15000){if(confirm('Paksa matikan (Kill)?'))c('kill')}else{stopped=Date.now();c('cmd','stop')}},h);
+ const box=el('div','','term'),log=el('pre','',0,0,box);log.id='log';log.style.height=vh+'vh';
+ const z=el('div','','zoom',0,box),zl=()=>lab.textContent=vh+'vh',zm=d=>{vh=Math.max(25,Math.min(75,vh+d));log.style.height=vh+'vh';zl()};el('button','−','',()=>zm(-5),z);const lab=el('span','','',0,z);el('button','+','',()=>zm(5),z);zl();
+ const f=el('div','','fab',0,box);el('button','⤓',auto?'b':'s',e=>{auto=!auto;e.target.className=auto?'b':'s'},f);el('button','🗑','s',()=>c('clear'),f);
+ const bar=el('div','','cmd',0,box),inp=el('input','',0,0,bar);inp.placeholder='Type a command...';inp.autocapitalize='off';inp.spellcheck=false;
+ inp.onkeydown=e=>{if(e.key=='Enter'&&inp.value){c('cmd',inp.value);hist.push(inp.value);hi=hist.length;inp.value=''}};
+ const nav=d=>{hi=Math.max(0,Math.min(hist.length,hi+d));inp.value=hist[hi]||''};el('button','▲','s',()=>nav(-1),bar);el('button','▼','s',()=>nav(1),bar);
+ const g=el('div','','grid');[['Address','ad'],['Uptime','ut'],['CPU','cp'],['Memory','mm'],['Network In','rx'],['Network Out','tx'],['Disk Kosong','dk']].forEach(x=>tile(g,x[0],x[1]))},
+'File Manager'(){el('small','/'+dir);const t=el('div','');
+ if(dir)el('button','⬆ Kembali','s',()=>{dir=dir.split('/').slice(0,-2).map(x=>x+'/').join('');show()},t);
+ el('button','Upload','',()=>c('upload',dir),t);el('button','File Baru','s',()=>{const n=prompt('Nama file');if(n)edit(dir+n,'')},t);
+ el('button','Folder Baru','s',()=>{const n=prompt('Nama folder');if(n){c('mkdir',dir+n);show()}},t);
+ el('button','Dari URL','s',()=>{const u=prompt('Link https','https://');if(!u)return;const n=prompt('Simpan sebagai',u.split('?')[0].split('/').pop());if(n)c('dl',u,dir+n)},t);el('button','↻','s',show,t);
+ const q=el('input','');q.placeholder='Cari file...';const bar=el('div',''),list=el('div',''),sel=new Set();
+ const bulk=()=>{bar.textContent='';if(!sel.size)return;el('button','Archive ('+sel.size+')','g',()=>zip([...sel]),bar);el('button','Pindah','s',()=>move([...sel]),bar);el('button','Hapus','r',()=>del([...sel]),bar)};
+ const files=j('list',dir).sort((a,b)=>b.d-a.d),draw=()=>{list.textContent='';files.filter(f=>f.n.toLowerCase().includes(q.value.toLowerCase())).forEach(f=>{const p=dir+f.n,d=el('div','','card row',0,list),k=el('input','',0,0,d);k.type='checkbox';k.style.width='20px';k.checked=sel.has(p);k.onchange=()=>{k.checked?sel.add(p):sel.delete(p);bulk()};
+  const n=el('span',(f.d?'📁 ':'📄 ')+f.n,'',()=>{if(f.d){dir=p+'/';show()}else if(/\.(txt|ya?ml|json|properties|log|conf|toml|sh|md)$/i.test(f.n)){const r=c('read',p);if(r)edit(p,JSON.parse(r).t)}else more(f,p)},d);if(!f.d)el('small',f.s>1048576?(f.s/1048576).toFixed(1)+' MB':Math.ceil(f.s/1024)+' KB','',0,n);el('button','⋮','s',()=>more(f,p),d)})};
+ q.oninput=draw;draw()},
+Startup(){const st=JSON.parse(c('state')),names=['Paper','Purpur','Vanilla'];
+ const card=t=>{const d=el('div','','card');el('span',t,'lbl',0,d);return d};
+ const a=card('File Server Saat Ini');el('span','server.jar','val',0,a);el('span','Engine','lbl',0,a);el('span',st.sw||'Belum diinstall','val',0,a);
+ const b=card('Startup Command'),pv=el('pre','',0,0,b);pv.style.height='auto';
+ el('small','Edit JVM Flags','',0,b);const t=el('textarea','',0,0,b);t.rows=3;t.value=st.args;t.placeholder='-Xms128M -XX:+UseG1GC -Dfile.encoding=UTF-8';
+ const paint=()=>pv.textContent='java -Xms256M '+t.value+' -Xmx'+st.ram+'M -jar server.jar nogui';t.oninput=paint;paint();
+ el('small','-Xmx otomatis mengikuti limit RAM.','',0,b);el('button','Simpan','',()=>{c('set','args',t.value.replace(/-Xmx\S+/g,'').replace(/\s+/g,' ').trim());show()},b);el('button','Reset Default','s',()=>{c('set','args','');show()},b);
+ el('small','Limit RAM (MB)','',0,b);const r=el('input','',0,0,b);r.type='number';r.value=st.ram;r.onchange=()=>{if(+r.value>=256){c('set','ram',Math.round(+r.value));show()}else alert('Minimal 256 MB')};
+ const d=card('Runtime Version');el('small','Java Version','',0,d);const jv=el('select','',0,0,d);[25,21,17].forEach(v=>el('option','OpenJDK '+v,'',0,jv).value=v);jv.value=st.java;jv.onchange=()=>{c('java',jv.value);go('Terminal')};
+ el('h3','Software & Version');const m=card('Version Manager');el('small','Kategori Software','',0,m);el('option','Minecraft Java (Server)','',0,el('select','',0,0,m));
+ el('small','Pilih Software','',0,m);const sw=el('select','',0,0,m);names.forEach(n=>el('option',n,'',0,sw));sw.selectedIndex=type;
+ el('small','Version','',0,m);const ver=el('select','',0,0,m);ver.id='ver';const load=()=>{type=sw.selectedIndex;ver.textContent='';el('option','Memuat...','',0,ver).value='';c('versions',type)};sw.onchange=load;
+ el('button','Install / Reinstall','g',()=>{if(ver.value&&confirm('Install '+names[type]+' '+ver.value+'? server.jar akan ditimpa.')){c('install',type,ver.value);go('Terminal')}},m);load()},
 Network(){const p=j('props');['server-port','max-players','motd','online-mode'].forEach(k=>{el('small',k);const i=el('input','');i.value=p[k]||'';i.onchange=()=>c('prop',k,i.value)})},
-Plugins(){el('small','Untuk Paper/Purpur. Restart server setelah diubah.');el('button','Download URL','',()=>{const u=prompt('Link .jar','https://');if(u)c('plugin',u)});el('button','Upload','',()=>c('upload','plugins'));el('button','↻','s',show);
- j('list','plugins').filter(f=>!f.d).forEach(f=>{const p='plugins/'+f.n,off=f.n.endsWith('.off');row(f.n,null,[[off?'OFF':'ON',off?'s':'g',()=>{c('rename',p,off?p.slice(0,-4):p+'.off');show()}],['✕','r',()=>{if(confirm('Hapus?')){c('del',p);show()}}]])})}};
+Plugins(){const t=el('div','');[['modrinth','Modrinth'],['spigot','SpigotMC'],['hangar','Hangar'],['on','Terpasang']].forEach(x=>el('button',x[1],prov==x[0]?'':'s',()=>{prov=x[0];show()},t));
+ if(prov=='on'){el('button','Upload .jar','',()=>c('upload','plugins'));j('list','plugins').filter(f=>!f.d).forEach(f=>{const p='plugins/'+f.n,off=f.n.endsWith('.off'),d=el('div','','card row');el('span',f.n,'',0,d);el('button',off?'OFF':'ON',off?'s':'g',()=>{c('rename',p,off?p.slice(0,-4):p+'.off');show()},d);el('button','✕','r',()=>del([p]),d)});return}
+ const q=el('input','');q.placeholder='Cari plugin...';const v=el('input','');v.placeholder='Versi Minecraft (kosong = semua)';v.value=JSON.parse(c('state')).mc;const b=el('div','');el('button','Cari','',()=>search(q.value,v.value,b));q.onkeydown=e=>{if(e.key=='Enter')search(q.value,v.value,b)};el('div','').appendChild(b);search('',v.value,b)}};
+let vh=42,auto=true,hist=[],hi=0,stopped=0,prov='modrinth',seq=0;const cbs={};
+function web(url,fn){const id=++seq;cbs[id]=fn;c('http',id,url)}
+function got(id,t){const f=cbs[id];delete cbs[id];if(f&&t)f(JSON.parse(t))}
+function done(){if(tab=='File Manager'&&!document.querySelector('textarea')||tab=='Plugins'&&prov=='on')show()}
+const E=encodeURIComponent,MR='https://api.modrinth.com/v2/',SG='https://api.spiget.org/v2/',HG='https://hangar.papermc.io/api/v1/projects';
+function search(q,mc,box){box.textContent='Memuat...';const p=prov,
+ url=p=='modrinth'?MR+'search?limit=20&index='+(q?'relevance':'downloads')+'&query='+E(q)+'&facets='+E(JSON.stringify([['project_type:plugin']].concat(mc?[['versions:'+mc]]:[]))):
+ p=='spigot'?SG+(q?'search/resources/'+E(q):'resources/free')+'?size=20&sort=-downloads&fields=id,name,tag,file,premium':HG+'?limit=20&q='+E(q);
+ web(url,r=>{box.textContent='';const l=p=='modrinth'?r.hits:p=='spigot'?r.filter(x=>!x.premium&&x.file&&x.file.type!='external'):r.result;if(!l.length)box.textContent='Tidak ketemu';
+  l.forEach(x=>{const d=el('div','','card row',0,box),icon=x.icon_url||x.avatarUrl;if(icon){const m=el('img','',0,0,d);m.src=icon;m.width=m.height=40}
+   const n=el('span',x.title||x.name,'',0,d);el('small',x.description||x.tag||'','',0,n);el('button','Install','g',()=>pick(p,x,mc),d)})})}
+const jar=(url,name)=>{c('dl',url,'plugins/'+name.replace(/[^\w.+-]/g,'_'));alert('Mengunduh '+name+'. Restart server setelah selesai.')};
+function pick(p,x,mc){if(p=='spigot'){if(confirm('Install versi terbaru '+x.name+'? Cek dulu kecocokan versinya.'))jar(SG+'resources/'+x.id+'/download',x.name+'.jar');return}
+ if(p=='modrinth')web(MR+'project/'+x.project_id+'/version?loaders='+E('["paper","spigot","bukkit","purpur"]')+(mc?'&game_versions='+E(JSON.stringify([mc])):''),l=>sheet(x.title,l.slice(0,20).map(v=>{const f=v.files.find(f=>f.primary)||v.files[0];return[v.version_number,()=>jar(f.url,f.filename)]})));
+ else web(HG+'/'+x.namespace.owner+'/'+x.namespace.slug+'/versions?limit=20',r=>sheet(x.name,r.result.filter(v=>v.downloads.PAPER&&v.downloads.PAPER.downloadUrl).map(v=>[v.name,()=>jar(v.downloads.PAPER.downloadUrl,x.name+'-'+v.name+'.jar')])))}
+function sheet(title,items){const o=el('div','','card','',document.body);o.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;max-height:70vh;overflow:auto;z-index:10;border:1px solid #3b82f6';el('b',title,'',0,o);if(!items.length)el('small','Tidak ada versi yang cocok','',0,o);
+ items.concat([['Tutup',0]]).forEach(i=>{const b=el('button',i[0],i[1]?'':'s',()=>{o.remove();if(i[1])i[1]()},o);b.style.width='100%'})}
+function del(a){if(confirm('Hapus '+a.length+' item? Folder ikut isinya.')){a.forEach(p=>c('del',p));show()}}
+function move(a){const to=prompt('Pindah ke folder (kosong = root)',dir);if(to==null)return;const d=to&&!to.endsWith('/')?to+'/':to;a.forEach(p=>c('rename',p,d+p.split('/').pop()));show()}
+function zip(a){const n=prompt('Nama arsip','arsip.zip');if(n)c('zip',JSON.stringify(a),dir+n)}
+function more(f,p){const a=[['Rename',()=>{const n=prompt('Nama baru',f.n);if(n){c('rename',p,dir+n);show()}}],['Pindah',()=>move([p])],['Archive',()=>zip([p])]];
+ if(!f.d)a.push(['Download ke HP',()=>c('export',p)]);if(f.n.toLowerCase().endsWith('.zip'))a.push(['Unarchive',()=>confirm('Ekstrak di sini? File sama ditimpa.')&&c('unzip',p)]);a.push(['Hapus',()=>del([p])]);sheet(f.n,a)}
 function edit(p,t){$('m').textContent='';el('small',p);const a=el('textarea','');a.rows=18;a.value=t;el('button','Simpan','g',()=>{c('save',p,a.value);show()});el('button','Batal','s',show)}
-function versions(v){if(tab!='Startup')return;$('ver').textContent='';const s=el('select','','',0,$('ver'));v.forEach(x=>el('option',x,'',0,s));el('button','Install','g',()=>{c('install',type,s.value);tab='Console';show()},$('ver'))}
-function show(){$('m').textContent='';$('nav').textContent='';Object.keys(pages).forEach(n=>el('b',n,n==tab?'on':'',()=>{tab=n;show()},$('nav')));pages[tab]();tick()}
-function tick(){const s=JSON.parse(c('state'));$('sub').textContent=s.server+' • '+(s.on?'ONLINE':'OFFLINE');
+function versions(v){const s=$('ver');if(!s)return;s.textContent='';v.forEach(x=>el('option',x,'',0,s))}
+function show(){$('m').textContent='';$('nav').textContent='';$('title').textContent=tab;
+ Object.keys(pages).forEach((n,i)=>{if(i==0)el('span','Menu','lbl',0,$('nav'));if(i==2)el('span','Server','lbl',0,$('nav'));el('p',n,n==tab?'on':'',()=>go(n),$('nav'))});pages[tab]();tick()}
+function set(i,v){if($(i))$(i).textContent=v}
+function tick(){const s=JSON.parse(c('state')),n=j('servers').length;set('sub',s.server+' • '+(s.on?'ONLINE':'OFFLINE'));
  if(again&&!s.on){again=false;start()}
- const l=$('log');if(l&&l.textContent!=s.log){l.textContent=s.log;l.scrollTop=l.scrollHeight}
- if($('v0'))[s.on?'🟢 Online':'🔴 Offline',s.ip+':'+s.port,s.used+' / '+s.ram+' MB',Math.floor(s.up/3600)+'j '+Math.floor(s.up/60%60)+'m',(s.disk/1024).toFixed(1)+' GB',s.java].forEach((v,i)=>$('v'+i).textContent=v)}
+ const l=$('log');if(l){const t=s.log||'container@manz4vps~ Server marked as '+(s.on?'starting':'offline')+'...';if(l.textContent!=t){l.textContent=t;if(auto)l.scrollTop=l.scrollHeight}$('dot').className='dot'+(s.on?' up':'')}
+ const kb=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB';set('rx',kb(s.rx));set('tx',kb(s.tx));if(!s.on)stopped=0;
+ set('cs',n+' server');set('co',(s.on?1:0)+' online');set('ts',n);set('on',s.on?1:0);set('dk',(s.disk/1024).toFixed(1)+' GB');set('ad',s.ip+':'+s.port);
+ set('st',s.on?'Online':'Offline');set('mm',s.used+' / '+s.ram+' MB');set('cp',s.cpu+'%');set('ut',Math.floor(s.up/3600)+'j '+Math.floor(s.up/60%60)+'m')}
 show();setInterval(tick,1500);
 </script>

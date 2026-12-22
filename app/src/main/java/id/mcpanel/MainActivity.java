@@ -8,7 +8,8 @@ public class MainActivity extends Activity {
   static final String MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
     PAPER = "https://fill.papermc.io/v3/projects/paper", PURPUR = "https://api.purpurmc.org/v2/purpur";
   static volatile boolean busy;
-  WebView web; SharedPreferences sp; File root, server, upDir;
+  long lastTicks, lastAt; int cpu;
+  WebView web; SharedPreferences sp; File root, server, upDir, exportFile;
 
   protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -62,7 +63,7 @@ public class MainActivity extends Activity {
   void bg(Job j) {
     if (busy) { toast("Tunggu proses sebelumnya selesai"); return; }
     busy = true;
-    new Thread(() -> { try { j.run(); toast("Selesai"); } catch (Exception e) { Srv.add(e.toString()); toast(e.toString()); } finally { busy = false; } }).start();
+    new Thread(() -> { try { j.run(); toast("Selesai"); } catch (Exception e) { Srv.add(e.toString()); toast(e.toString()); } finally { busy = false; runOnUiThread(() -> web.evaluateJavascript("window.done&&done()", null)); } }).start();
   }
   File file(String rel) throws IOException {
     File f = new File(server, rel);
@@ -76,17 +77,30 @@ public class MainActivity extends Activity {
       switch (a) {
         case "state": {
           r.put("server", server.getName()).put("on", Srv.running()).put("log", Srv.text()).put("up", Srv.running() ? (System.currentTimeMillis() - Srv.since) / 1000 : 0);
-          r.put("java", sp.getInt("java", 21)).put("ram", sp.getInt("ram", 1024)).put("args", sp.getString("args", "")).put("disk", getFilesDir().getUsableSpace() >> 20);
+          r.put("rx", android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())).put("tx", android.net.TrafficStats.getUidTxBytes(android.os.Process.myUid())); r.put("sw", sp.getString("sw_" + server.getName(), "")); r.put("mc", sp.getString("mc_" + server.getName(), "")); r.put("java", sp.getInt("java", 21)).put("ram", sp.getInt("ram", 1024)).put("args", sp.getString("args", "")).put("disk", getFilesDir().getUsableSpace() >> 20);
           int used = 0;
           if (Srv.running()) try {
             java.lang.reflect.Field p = Srv.proc.getClass().getDeclaredField("pid"); p.setAccessible(true);
             for (String l : Files.readAllLines(new File("/proc/" + p.getInt(Srv.proc) + "/status").toPath())) if (l.startsWith("VmRSS")) used = Integer.parseInt(l.replaceAll("\\D", "")) / 1024;
+            String st = new String(Files.readAllBytes(new File("/proc/" + p.getInt(Srv.proc) + "/stat").toPath()));
+            String[] v = st.substring(st.lastIndexOf(')') + 2).split(" ");
+            long ticks = Long.parseLong(v[11]) + Long.parseLong(v[12]), now = SystemClock.elapsedRealtime();
+            if (now - lastAt > 1000) { cpu = lastAt == 0 ? 0 : (int) Math.max(0, (ticks - lastTicks) * 1000 / (now - lastAt) / Runtime.getRuntime().availableProcessors()); lastTicks = ticks; lastAt = now; }
           } catch (Exception ignored) {}
           String ip = "127.0.0.1";
           for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
             for (InetAddress i : Collections.list(n.getInetAddresses())) if (i instanceof Inet4Address && !i.isLoopbackAddress() && n.getName().startsWith("wlan")) ip = i.getHostAddress();
-          return r.put("used", used).put("ip", ip).put("port", props().getProperty("server-port", "25565")).toString();
+          return r.put("cpu", Srv.running() ? cpu : 0).put("used", used).put("ip", ip).put("port", props().getProperty("server-port", "25565")).toString();
         }
+        case "http": new Thread(() -> { String t = ""; try { t = Java.get(y); } catch (Exception e) { toast("Gagal: " + e); } String q = JSONObject.quote(t); runOnUiThread(() -> web.evaluateJavascript("got(" + x + "," + q + ")", null)); }).start(); break;
+        case "dl": { if (!x.startsWith("https://")) { toast("Harus link https"); break; } File to = file(y); to.getParentFile().mkdirs(); bg(() -> Java.download(x, to)); break; }
+        case "mkdir": if (!file(x).mkdirs()) toast("Gagal / sudah ada"); break;
+        case "zip": { JSONArray n = new JSONArray(x); File to = file(y);
+          bg(() -> { try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new FileOutputStream(to))) { for (int i = 0; i < n.length(); i++) add(z, file(n.getString(i)), "", to); } }); break; }
+        case "export": exportFile = file(x); startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_TITLE, exportFile.getName()), 2); break;
+        case "clear": synchronized (Srv.class) { Srv.log.setLength(0); } break;
+        case "java": { int v = Integer.parseInt(x); if (Srv.running()) { toast("Stop server dulu"); break; }
+          sp.edit().putInt("java", v).apply(); if (!new File(getFilesDir(), "java" + v + ".ok").exists()) bg(() -> Java.install(getFilesDir(), v)); break; }
         case "cmd": Srv.send(x); break;
         case "kill": if (Srv.running()) Srv.proc.destroy(); break;
         case "start": return start();
@@ -100,7 +114,7 @@ public class MainActivity extends Activity {
         }
         case "read": { File f = file(x); if (f.length() > 200000) { toast("File terlalu besar"); return ""; } return r.put("t", new String(Files.readAllBytes(f.toPath()))).toString(); }
         case "save": Files.write(file(x).toPath(), y.getBytes()); break;
-        case "del": if (!file(x).delete()) toast("Folder harus kosong"); break;
+        case "del": if (!file(x).equals(file(""))) wipe(file(x)); break;
         case "rename": if (!file(x).renameTo(file(y))) toast("Gagal rename"); break;
         case "upload": upDir = file(x); upDir.mkdirs(); startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1); break;
         case "unzip": if (Srv.running()) toast("Stop server dulu"); else unzip(file(x)); break;
@@ -114,6 +128,16 @@ public class MainActivity extends Activity {
       }
     } catch (Exception e) { toast(e.toString()); }
     return "";
+  }
+  void add(java.util.zip.ZipOutputStream z, File f, String base, File skip) throws IOException {
+    if (f.equals(skip)) return;
+    if (f.isDirectory()) { for (File c : f.listFiles()) add(z, c, base + f.getName() + "/", skip); return; }
+    z.putNextEntry(new java.util.zip.ZipEntry(base + f.getName()));
+    Files.copy(f.toPath(), z); z.closeEntry();
+  }
+  void wipe(File f) {
+    if (f.isDirectory() && !Files.isSymbolicLink(f.toPath())) for (File c : f.listFiles()) wipe(c);
+    if (!f.delete()) toast("Gagal hapus " + f.getName());
   }
   Properties props() throws IOException {
     Properties p = new Properties(); File f = file("server.properties");
@@ -143,7 +167,9 @@ public class MainActivity extends Activity {
     } });
   }
   protected void onActivityResult(int q, int code, Intent i) {
-    if (code != RESULT_OK || i == null || upDir == null) return;
+    if (code != RESULT_OK || i == null) return;
+    if (q == 2) { Uri to = i.getData(); File from = exportFile; if (from != null) bg(() -> { try (OutputStream o = getContentResolver().openOutputStream(to)) { Files.copy(from.toPath(), o); } }); return; }
+    if (upDir == null) return;
     Uri u = i.getData(); File dir = upDir;
     try (android.database.Cursor c = getContentResolver().query(u, null, null, null, null)) {
       c.moveToFirst(); String n = new File(c.getString(c.getColumnIndexOrThrow("_display_name"))).getName();
@@ -190,7 +216,7 @@ public class MainActivity extends Activity {
       if (!new File(files, "java" + java + ".ok").exists()) Java.install(files, java);
       Srv.add("Download server.jar...");
       Java.download(url, new File(dir, "server.jar"));
-      sp.edit().putInt("java", java).apply();
+      sp.edit().putInt("java", java).putString("mc_" + dir.getName(), ver).putString("sw_" + dir.getName(), new String[]{"Paper", "Purpur", "Vanilla"}[type] + " " + ver).apply();
       Srv.add("Siap! Tekan Start");
     });
   }
