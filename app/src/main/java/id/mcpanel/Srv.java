@@ -1,11 +1,10 @@
 package id.mcpanel;
 import java.lang.Process;
-import java.lang.Process;
 import android.app.*; import android.content.Intent; import android.os.*;
 import java.io.*; import java.util.*;
 
 public class Srv extends Service {
-  static Process proc; static final StringBuilder log = new StringBuilder();
+  static Process proc; static long since; static final StringBuilder log = new StringBuilder();
   static synchronized void add(String s) { log.append(s).append('\n'); if (log.length() > 30000) log.delete(0, log.length() - 20000); }
   static synchronized String text() { return log.toString(); }
   static boolean running() { return proc != null && proc.isAlive(); }
@@ -31,7 +30,7 @@ public class Srv extends Service {
       ProcessBuilder b = new ProcessBuilder(c).directory(dir).redirectErrorStream(true);
       b.environment().put("LD_LIBRARY_PATH", usr + "/lib:" + home + "/lib:" + home + "/lib/server");
       b.environment().put("HOME", dir.getPath());
-      proc = b.start();
+      proc = b.start(); since = System.currentTimeMillis();
       new Thread(() -> {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
           for (String s; (s = r.readLine()) != null; ) add(s);

@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f8fafc;font:14px sans-serif}
+header{position:sticky;top:0;background:#1e293b;padding:10px 14px 0}h1{font-size:17px;margin:0;display:flex;gap:10px;align-items:center}
+nav{display:flex;overflow-x:auto}nav b{padding:12px 11px;color:#94a3b8;font-weight:600;white-space:nowrap}nav b.on{color:#3b82f6;border-bottom:3px solid #3b82f6}
+main{padding:12px}.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}small{color:#94a3b8;display:block}
+button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:11px 14px;font-weight:700;margin:3px}
+.g{background:#16a34a}.r{background:#dc2626}.s{background:#475569}
+input,select,textarea{width:100%;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:8px;padding:11px;margin:4px 0}
+pre{background:#000;color:#d1d5db;height:45vh;overflow:auto;padding:10px;border-radius:10px;font:11px monospace;white-space:pre-wrap;word-break:break-all;margin:8px 0}
+.row{display:flex;align-items:center;gap:6px}.row span{flex:1;word-break:break-all}
+</style>
+<header><h1><svg width="34" height="34" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#1e3a8a"/><path fill="#4ade80" d="M54 20 86 37 54 54 22 37Z"/><path fill="#92400e" d="M22 37 54 54V90L22 73Z"/><path fill="#b45309" d="M86 37 54 54V90L86 73Z"/></svg><span>MC Panel<small id="sub"></small></span></h1><nav id="nav"></nav></header>
+<main id="m"></main>
+<script>
+const $=i=>document.getElementById(i),c=(a,x='',y='')=>N.call(a,String(x),String(y)),j=(a,x)=>JSON.parse(c(a,x)||'[]');
+let tab='Dashboard',dir='',type=0,again=false;
+function el(tag,text,cls,fn,p=$('m')){const e=document.createElement(tag);e.textContent=text;e.className=cls||'';if(fn)e.onclick=fn;p.appendChild(e);return e}
+function start(){if(c('start')=='eula'&&confirm('Setuju Minecraft EULA? (aka.ms/MinecraftEULA)'))c('eula')}
+function power(p){el('button','Start','g',start,p);el('button','Restart','s',()=>{again=true;c('cmd','stop')},p);el('button','Stop','r',()=>c('cmd','stop'),p);el('button','Kill','s',()=>confirm('Paksa matikan? Data bisa rusak.')&&c('kill'),p)}
+function row(name,fn,btns){const d=el('div','','card row');el('span',name,'',fn,d);btns.forEach(b=>el('button',b[0],b[1],b[2],d))}
+const pages={
+Dashboard(){power(el('div','','card'));const g=el('div','','grid');['Status','Alamat','RAM','Uptime','Disk kosong','Java'].forEach((t,i)=>{const d=el('div','','card',0,g);el('small',t,'',0,d);el('b','-','',0,d).id='v'+i});
+ el('h3','Server');j('servers').forEach(n=>row(n,null,[['Pilih','',()=>{c('select',n);dir='';show()}]]));el('button','+ Server baru','',()=>{const n=prompt('Nama server');if(n){c('select',n);show()}})},
+Console(){power($('m'));el('pre','').id='log';const i=el('input','');i.placeholder='Ketik command lalu Enter';i.onkeydown=e=>{if(e.key=='Enter'){c('cmd',i.value);i.value=''}}},
+Files(){el('small','/'+dir);if(dir)el('button','⬆ Kembali','s',()=>{dir=dir.split('/').slice(0,-2).map(s=>s+'/').join('');show()});
+ el('button','Upload','',()=>c('upload',dir));el('button','↻','s',show);el('button','File baru','s',()=>{const n=prompt('Nama file');if(n)edit(dir+n,'')});
+ j('list',dir).forEach(f=>{const p=dir+f.n,b=[['✎','s',()=>{const n=prompt('Nama baru',f.n);if(n){c('rename',p,dir+n);show()}}],['✕','r',()=>{if(confirm('Hapus '+f.n+'?')){c('del',p);show()}}]];
+ if(f.n.endsWith('.zip'))b.unshift(['Unzip','g',()=>confirm('Ekstrak di sini? File sama ditimpa.')&&c('unzip',p)]);
+ row((f.d?'📁 ':'📄 ')+f.n,()=>{if(f.d){dir=p+'/';show()}else if(/\.(txt|ya?ml|json|properties|log|conf|toml)$/.test(f.n)){const r=c('read',p);if(r)edit(p,JSON.parse(r).t)}},b)})},
+Startup(){el('h3','Install server');const s=el('select','');['Paper','Purpur','Vanilla'].forEach(t=>el('option',t,'',0,s));s.value=['Paper','Purpur','Vanilla'][type];s.onchange=()=>type=s.selectedIndex;
+ el('button','Lihat versi','',()=>c('versions',type));el('div','').id='ver';
+ const st=JSON.parse(c('state'));[['ram','RAM (MB)'],['java','Java (17/21/25)'],['args','Argumen JVM']].forEach(k=>{el('small',k[1]);const i=el('input','');i.value=st[k[0]];i.onchange=()=>c('set',k[0],i.value)})},
+Network(){const p=j('props');['server-port','max-players','motd','online-mode'].forEach(k=>{el('small',k);const i=el('input','');i.value=p[k]||'';i.onchange=()=>c('prop',k,i.value)})},
+Plugins(){el('small','Untuk Paper/Purpur. Restart server setelah diubah.');el('button','Download URL','',()=>{const u=prompt('Link .jar','https://');if(u)c('plugin',u)});el('button','Upload','',()=>c('upload','plugins'));el('button','↻','s',show);
+ j('list','plugins').filter(f=>!f.d).forEach(f=>{const p='plugins/'+f.n,off=f.n.endsWith('.off');row(f.n,null,[[off?'OFF':'ON',off?'s':'g',()=>{c('rename',p,off?p.slice(0,-4):p+'.off');show()}],['✕','r',()=>{if(confirm('Hapus?')){c('del',p);show()}}]])})}};
+function edit(p,t){$('m').textContent='';el('small',p);const a=el('textarea','');a.rows=18;a.value=t;el('button','Simpan','g',()=>{c('save',p,a.value);show()});el('button','Batal','s',show)}
+function versions(v){if(tab!='Startup')return;$('ver').textContent='';const s=el('select','','',0,$('ver'));v.forEach(x=>el('option',x,'',0,s));el('button','Install','g',()=>{c('install',type,s.value);tab='Console';show()},$('ver'))}
+function show(){$('m').textContent='';$('nav').textContent='';Object.keys(pages).forEach(n=>el('b',n,n==tab?'on':'',()=>{tab=n;show()},$('nav')));pages[tab]();tick()}
+function tick(){const s=JSON.parse(c('state'));$('sub').textContent=s.server+' • '+(s.on?'ONLINE':'OFFLINE');
+ if(again&&!s.on){again=false;start()}
+ const l=$('log');if(l&&l.textContent!=s.log){l.textContent=s.log;l.scrollTop=l.scrollHeight}
+ if($('v0'))[s.on?'🟢 Online':'🔴 Offline',s.ip+':'+s.port,s.used+' / '+s.ram+' MB',Math.floor(s.up/3600)+'j '+Math.floor(s.up/60%60)+'m',(s.disk/1024).toFixed(1)+' GB',s.java].forEach((v,i)=>$('v'+i).textContent=v)}
+show();setInterval(tick,1500);
+</script>

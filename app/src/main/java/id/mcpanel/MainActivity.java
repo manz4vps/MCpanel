@@ -1,91 +1,136 @@
 package id.mcpanel;
-import android.app.*; import android.content.*; import android.net.Uri; import android.os.*;
-import android.view.View; import android.widget.*;
+import android.app.Activity; import android.content.*; import android.net.Uri; import android.os.*;
+import android.webkit.*; import android.widget.Toast;
 import java.io.*; import java.net.*; import java.nio.file.Files; import java.util.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
-  LinearLayout body; SharedPreferences sp; File root, server, cwd; TextView console;
-  final Handler h = new Handler(Looper.getMainLooper());
-  interface Job { void run() throws Exception; }
-  interface In { void ok(String s) throws Exception; }
+  static final String MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+    PAPER = "https://fill.papermc.io/v3/projects/paper", PURPUR = "https://api.purpurmc.org/v2/purpur";
+  static volatile boolean busy;
+  WebView web; SharedPreferences sp; File root, server, upDir;
 
   protected void onCreate(Bundle b) {
     super.onCreate(b);
-    sp = getSharedPreferences("p", 0); root = new File(getFilesDir(), "servers"); root.mkdirs();
+    sp = getSharedPreferences("p", 0); root = new File(getFilesDir(), "servers");
     select(sp.getString("server", "default"));
-    LinearLayout all = col(), tabs = new LinearLayout(this);
-    all.setFitsSystemWindows(true); body = col();
-    String[] names = {"Home", "Terminal", "File", "Startup", "Network", "Plugin"};
-    Runnable[] pages = {this::home, this::terminal, () -> files(cwd), this::startup, this::network, this::plugins};
-    for (int i = 0; i < names.length; i++) { Runnable r = pages[i]; btn(tabs, names[i], () -> open(r)); }
-    HorizontalScrollView hs = new HorizontalScrollView(this); hs.addView(tabs); all.addView(hs);
-    ScrollView sv = new ScrollView(this); sv.addView(body); all.addView(sv);
-    setContentView(all); open(this::home);
-    h.post(new Runnable() { public void run() { if (console != null) console.setText(Srv.text()); h.postDelayed(this, 1000); } });
+    web = new WebView(this); web.setBackgroundColor(0xff0f172a); web.setFitsSystemWindows(true);
+    web.getSettings().setJavaScriptEnabled(true);
+    web.setWebChromeClient(new WebChromeClient());
+    web.addJavascriptInterface(this, "N");
+    web.loadUrl("file:///android_asset/index.html");
+    setContentView(web);
+    checkUpdate();
   }
-  boolean inFiles;
-  void open(Runnable r) { inFiles = false; console = null; body.removeAllViews(); r.run(); }
-  void select(String n) { server = new File(root, n); server.mkdirs(); cwd = server; sp.edit().putString("server", n).apply(); }
-  LinearLayout col() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
-  TextView text(String s) { TextView t = new TextView(this); t.setText(s); t.setPadding(24, 16, 24, 16); body.addView(t); return t; }
-  Button btn(LinearLayout p, String s, Runnable r) { Button x = new Button(this); x.setText(s); x.setAllCaps(false); x.setOnClickListener(v -> r.run()); p.addView(x); return x; }
-  void toast(String s) { runOnUiThread(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show()); }
-  void bg(Job j) { new Thread(() -> { try { j.run(); toast("Selesai"); } catch (Exception e) { Srv.add(e.toString()); toast(e.toString()); } }).start(); }
-  void safe(Job j) { try { j.run(); } catch (Exception e) { toast(e.toString()); } }
-  void ask(String title, String val, In in) {
-    EditText e = new EditText(this); e.setText(val);
-    new AlertDialog.Builder(this).setTitle(title).setView(e).setPositiveButton("OK", (d, w) -> safe(() -> in.ok(e.getText().toString().trim()))).setNegativeButton("Batal", null).show();
+  void checkUpdate() {
+    new Thread(() -> { try {
+      JSONObject rel = new JSONObject(Java.get("https://api.github.com/repos/" + getString(R.string.repo) + "/releases/latest"));
+      int latest = Integer.parseInt(rel.getString("tag_name").substring(1));
+      if (latest <= getPackageManager().getPackageInfo(getPackageName(), 0).versionCode) return;
+      String url = rel.getJSONArray("assets").getJSONObject(0).getString("browser_download_url");
+      runOnUiThread(() -> { if (!isFinishing()) new android.app.AlertDialog.Builder(this).setTitle("Update tersedia")
+        .setMessage("Versi 2." + latest + " sudah rilis. Update sekarang?").setNegativeButton("Nanti", null)
+        .setPositiveButton("Update", (d, w) -> update(url)).show(); });
+    } catch (Exception e) { Srv.add("Cek update gagal: " + e); } }).start();
   }
-  String read(File f) throws IOException { return f.exists() ? new String(Files.readAllBytes(f.toPath())) : ""; }
-  void write(File f, String s) throws IOException { Files.write(f.toPath(), s.getBytes()); }
-
-  void home() {
-    text("Server aktif: " + server.getName() + (Srv.running() ? "\nStatus: ONLINE" : "\nStatus: OFFLINE"));
-    btn(body, "▶ Start", this::start);
-    btn(body, "■ Stop", () -> Srv.send("stop"));
-    btn(body, "+ Server baru", () -> ask("Nama server", "", s -> { if (s.matches("[\\w-]+")) { select(s); open(this::home); } else toast("Pakai huruf/angka saja"); }));
-    text("Daftar server:");
-    for (File f : root.listFiles()) btn(body, f.getName(), () -> { select(f.getName()); open(this::home); });
-  }
-  void start() {
-    if (Srv.running()) { toast("Matikan dulu server yang jalan"); return; }
-    File java = Java.home(getFilesDir(), sp.getInt("java", 21)), jar = new File(server, sp.getString("jar", "server.jar"));
-    if (!new File(java, "bin/java").exists()) { toast("Pasang Java dulu di tab Startup"); return; }
-    if (!jar.exists()) { toast("server jar belum ada, upload di tab File"); return; }
-    File eula = new File(server, "eula.txt");
-    safe(() -> {
-      if (!read(eula).contains("eula=true")) {
-        new AlertDialog.Builder(this).setMessage("Setuju Minecraft EULA? (aka.ms/MinecraftEULA)").setPositiveButton("Setuju", (d, w) -> safe(() -> { write(eula, "eula=true\n"); start(); })).setNegativeButton("Tidak", null).show();
-        return;
+  void update(String url) {
+    if (Srv.running()) { toast("Stop server dulu, lalu buka ulang app"); return; }
+    toast("Mengunduh update...");
+    bg(() -> {
+      File apk = new File(getCacheDir(), "update.apk"); Java.download(url, apk);
+      android.content.pm.PackageInstaller pi = getPackageManager().getPackageInstaller();
+      int id = pi.createSession(new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL));
+      try (android.content.pm.PackageInstaller.Session s = pi.openSession(id)) {
+        try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("apk", 0, apk.length())) {
+          byte[] buf = new byte[65536]; for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+          s.fsync(out);
+        }
+        int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? android.app.PendingIntent.FLAG_MUTABLE : 0);
+        s.commit(android.app.PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), flags).getIntentSender());
       }
-      startForegroundService(new Intent(this, Srv.class).putExtra("dir", server.getPath()).putExtra("java", java.getPath()).putExtra("jar", jar.getName())
-        .putExtra("ram", sp.getInt("ram", 1024)).putExtra("args", sp.getString("args", "")));
-      open(this::terminal);
     });
   }
-  void terminal() {
-    EditText in = new EditText(this); in.setHint("command, misal: op Nama"); in.setSingleLine(); body.addView(in);
-    btn(body, "Kirim", () -> { Srv.send(in.getText().toString()); in.setText(""); });
-    console = text(Srv.text()); console.setTypeface(android.graphics.Typeface.MONOSPACE); console.setTextSize(11);
+  protected void onNewIntent(Intent i) {
+    super.onNewIntent(i);
+    int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
+    if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) startActivity((Intent) i.getParcelableExtra(Intent.EXTRA_INTENT));
+    else if (st > 0) toast("Update gagal: " + i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE));
   }
-  void files(File d) {
-    cwd = d; inFiles = true; open2(); text("/" + root.toURI().relativize(d.toURI()).getPath());
-    if (!d.equals(server)) btn(body, "⬆ Kembali", () -> files(d.getParentFile()));
-    btn(body, "Upload file ke sini", this::pick);
-    for (File f : d.listFiles()) {
-      Button x = btn(body, (f.isDirectory() ? "📁 " : "📄 ") + f.getName(), () -> {
-        if (f.isDirectory()) files(f);
-        else if (f.getName().toLowerCase().endsWith(".zip")) new AlertDialog.Builder(this).setMessage("Ekstrak " + f.getName() + " di folder ini? File bernama sama akan ditimpa.")
-          .setPositiveButton("Ekstrak", (a, w) -> unzip(f, d)).setNegativeButton("Batal", null).show();
-        else if (f.length() < 100000 && f.getName().matches(".*\\.(txt|yml|yaml|json|properties|log|conf|toml)")) safe(() -> ask(f.getName(), read(f), s -> write(f, s)));
-      });
-      x.setOnLongClickListener(v -> { new AlertDialog.Builder(this).setMessage("Hapus " + f.getName() + "?").setPositiveButton("Hapus", (a, w) -> { if (!f.delete()) toast("Folder harus kosong"); files(d); }).setNegativeButton("Batal", null).show(); return true; });
-    }
+  void select(String n) { server = new File(root, n); server.mkdirs(); sp.edit().putString("server", n).apply(); }
+  void toast(String s) { runOnUiThread(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show()); }
+  interface Job { void run() throws Exception; }
+  void bg(Job j) {
+    if (busy) { toast("Tunggu proses sebelumnya selesai"); return; }
+    busy = true;
+    new Thread(() -> { try { j.run(); toast("Selesai"); } catch (Exception e) { Srv.add(e.toString()); toast(e.toString()); } finally { busy = false; } }).start();
   }
-  void unzip(File zip, File dir) {
-    if (busy || Srv.running()) { toast("Stop server / tunggu proses selesai dulu"); return; }
-    busy = true; toast("Mengekstrak...");
+  File file(String rel) throws IOException {
+    File f = new File(server, rel);
+    if (!(f.getCanonicalPath() + "/").startsWith(server.getCanonicalPath() + "/")) throw new IOException("Path ditolak");
+    return f;
+  }
+
+  @JavascriptInterface public String call(String a, String x, String y) {
+    try {
+      JSONObject r = new JSONObject();
+      switch (a) {
+        case "state": {
+          r.put("server", server.getName()).put("on", Srv.running()).put("log", Srv.text()).put("up", Srv.running() ? (System.currentTimeMillis() - Srv.since) / 1000 : 0);
+          r.put("java", sp.getInt("java", 21)).put("ram", sp.getInt("ram", 1024)).put("args", sp.getString("args", "")).put("disk", getFilesDir().getUsableSpace() >> 20);
+          int used = 0;
+          if (Srv.running()) try {
+            java.lang.reflect.Field p = Srv.proc.getClass().getDeclaredField("pid"); p.setAccessible(true);
+            for (String l : Files.readAllLines(new File("/proc/" + p.getInt(Srv.proc) + "/status").toPath())) if (l.startsWith("VmRSS")) used = Integer.parseInt(l.replaceAll("\\D", "")) / 1024;
+          } catch (Exception ignored) {}
+          String ip = "127.0.0.1";
+          for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
+            for (InetAddress i : Collections.list(n.getInetAddresses())) if (i instanceof Inet4Address && !i.isLoopbackAddress() && n.getName().startsWith("wlan")) ip = i.getHostAddress();
+          return r.put("used", used).put("ip", ip).put("port", props().getProperty("server-port", "25565")).toString();
+        }
+        case "cmd": Srv.send(x); break;
+        case "kill": if (Srv.running()) Srv.proc.destroy(); break;
+        case "start": return start();
+        case "eula": Files.write(file("eula.txt").toPath(), "eula=true\n".getBytes()); return start();
+        case "servers": { JSONArray l = new JSONArray(); for (File f : root.listFiles()) l.put(f.getName()); return l.toString(); }
+        case "select": if (Srv.running()) toast("Stop server dulu"); else if (x.matches("[\\w-]+")) select(x); else toast("Pakai huruf/angka saja"); break;
+        case "list": {
+          JSONArray l = new JSONArray(); File[] fs = file(x).listFiles();
+          if (fs != null) { Arrays.sort(fs); for (File f : fs) l.put(new JSONObject().put("n", f.getName()).put("d", f.isDirectory()).put("s", f.length())); }
+          return l.toString();
+        }
+        case "read": { File f = file(x); if (f.length() > 200000) { toast("File terlalu besar"); return ""; } return r.put("t", new String(Files.readAllBytes(f.toPath()))).toString(); }
+        case "save": Files.write(file(x).toPath(), y.getBytes()); break;
+        case "del": if (!file(x).delete()) toast("Folder harus kosong"); break;
+        case "rename": if (!file(x).renameTo(file(y))) toast("Gagal rename"); break;
+        case "upload": upDir = file(x); upDir.mkdirs(); startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1); break;
+        case "unzip": if (Srv.running()) toast("Stop server dulu"); else unzip(file(x)); break;
+        case "set": if (x.equals("args")) sp.edit().putString(x, y).apply(); else sp.edit().putInt(x, Integer.parseInt(y)).apply(); break;
+        case "prop": { Properties p = props(); p.setProperty(x, y); try (OutputStream o = new FileOutputStream(file("server.properties"))) { p.store(o, null); } break; }
+        case "props": return new JSONObject((Map) props()).toString();
+        case "versions": new Thread(() -> versions(Integer.parseInt(x))).start(); break;
+        case "install": if (Srv.running()) toast("Stop server dulu"); else install(Integer.parseInt(x), y); break;
+        case "plugin": { if (!x.startsWith("https://") || !new URL(x).getPath().endsWith(".jar")) { toast("Harus link https .jar"); break; }
+          File to = file("plugins/" + new File(new URL(x).getPath()).getName()); to.getParentFile().mkdirs(); bg(() -> Java.download(x, to)); break; }
+      }
+    } catch (Exception e) { toast(e.toString()); }
+    return "";
+  }
+  Properties props() throws IOException {
+    Properties p = new Properties(); File f = file("server.properties");
+    if (f.exists()) try (InputStream in = new FileInputStream(f)) { p.load(in); }
+    return p;
+  }
+  String start() throws IOException {
+    if (Srv.running()) return "";
+    File home = Java.home(getFilesDir(), sp.getInt("java", 21)), eula = file("eula.txt");
+    if (!new File(home, "bin/java").exists() || !file("server.jar").exists()) { toast("Install server dulu di menu Startup"); return ""; }
+    if (!eula.exists() || !new String(Files.readAllBytes(eula.toPath())).contains("eula=true")) return "eula";
+    startForegroundService(new Intent(this, Srv.class).putExtra("dir", server.getPath()).putExtra("java", home.getPath()).putExtra("jar", "server.jar")
+      .putExtra("ram", sp.getInt("ram", 1024)).putExtra("args", sp.getString("args", "")));
+    return "";
+  }
+  void unzip(File zip) {
+    File dir = zip.getParentFile();
     bg(() -> { try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(zip)) {
       String base = dir.getCanonicalPath() + File.separator;
       for (java.util.zip.ZipEntry e : Collections.list(z.entries())) {
@@ -95,113 +140,58 @@ public class MainActivity extends Activity {
         out.getParentFile().mkdirs();
         try (InputStream in = z.getInputStream(e)) { Java.copy(in, out); }
       }
-      runOnUiThread(() -> { if (inFiles && cwd.equals(dir)) files(dir); });
-    } finally { busy = false; } });
+    } });
   }
-  void open2() { body.removeAllViews(); }
-  void pick() { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1); }
-  protected void onActivityResult(int q, int r, Intent i) {
-    if (r != RESULT_OK || i == null) return;
-    Uri u = i.getData(); File dir = cwd;
+  protected void onActivityResult(int q, int code, Intent i) {
+    if (code != RESULT_OK || i == null || upDir == null) return;
+    Uri u = i.getData(); File dir = upDir;
     try (android.database.Cursor c = getContentResolver().query(u, null, null, null, null)) {
       c.moveToFirst(); String n = new File(c.getString(c.getColumnIndexOrThrow("_display_name"))).getName();
       bg(() -> { try (InputStream in = getContentResolver().openInputStream(u)) { Java.copy(in, new File(dir, n)); } });
     }
   }
-  static boolean busy;
-  static final String MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
-    PAPER = "https://fill.papermc.io/v3/projects/paper", PURPUR = "https://api.purpurmc.org/v2/purpur";
-  void chooseType() {
-    String[] t = {"Paper (support plugin)", "Purpur (support plugin)", "Vanilla"};
-    new AlertDialog.Builder(this).setTitle("Jenis server").setItems(t, (d, i) -> loadVersions(i)).show();
-  }
-  void loadVersions(int type) {
-    toast("Ambil daftar versi...");
-    new Thread(() -> { try {
-      List<String> list = new ArrayList<>();
+  void versions(int type) {
+    try {
+      JSONArray out = new JSONArray();
       if (type == 0) {
         JSONObject g = new JSONObject(Java.get(PAPER)).getJSONObject("versions");
-        for (Iterator<String> k = g.keys(); k.hasNext(); ) { JSONArray a = g.getJSONArray(k.next()); for (int i = 0; i < a.length(); i++) if (!a.getString(i).contains("-")) list.add(a.getString(i)); }
+        for (Iterator<String> k = g.keys(); k.hasNext(); ) { JSONArray v = g.getJSONArray(k.next()); for (int i = 0; i < v.length(); i++) if (!v.getString(i).contains("-")) out.put(v.getString(i)); }
       } else if (type == 1) {
-        JSONArray a = new JSONObject(Java.get(PURPUR)).getJSONArray("versions");
-        for (int i = a.length() - 1; i >= 0; i--) list.add(a.getString(i));
+        JSONArray v = new JSONObject(Java.get(PURPUR)).getJSONArray("versions");
+        for (int i = v.length() - 1; i >= 0; i--) out.put(v.getString(i));
       } else {
-        JSONArray a = new JSONObject(Java.get(MOJANG)).getJSONArray("versions");
-        for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).getString("type").equals("release")) list.add(a.getJSONObject(i).getString("id"));
+        JSONArray v = new JSONObject(Java.get(MOJANG)).getJSONArray("versions");
+        for (int i = 0; i < v.length(); i++) if (v.getJSONObject(i).getString("type").equals("release")) out.put(v.getJSONObject(i).getString("id"));
       }
-      String[] v = list.toArray(new String[0]);
-      runOnUiThread(() -> { if (!isFinishing()) new AlertDialog.Builder(this).setTitle("Pilih versi").setItems(v, (d, i) -> installServer(type, v[i])).show(); });
-    } catch (Exception e) { toast("Gagal: " + e); } }).start();
+      runOnUiThread(() -> web.evaluateJavascript("versions(" + out + ")", null));
+    } catch (Exception e) { toast("Gagal: " + e); }
   }
-  void installServer(int type, String ver) {
-    if (busy || Srv.running()) { toast("Tunggu install selesai / stop server dulu"); return; }
-    busy = true; File dir = server, files = getFilesDir(); open(this::terminal);
-    bg(() -> { try {
+  void install(int type, String ver) {
+    File dir = server, files = getFilesDir();
+    bg(() -> {
       Srv.add("Cek versi " + ver + "...");
       String url = null; int java = 21;
       JSONArray all = new JSONObject(Java.get(MOJANG)).getJSONArray("versions");
       for (int i = 0; i < all.length(); i++) {
         JSONObject o = all.getJSONObject(i);
         if (!o.getString("id").equals(ver)) continue;
-        JSONObject info = new JSONObject(Java.get(o.getString("url")));
-        JSONObject jv = info.optJSONObject("javaVersion");
+        JSONObject info = new JSONObject(Java.get(o.getString("url"))), jv = info.optJSONObject("javaVersion");
         int need = jv == null ? 17 : jv.getInt("majorVersion");
         java = need <= 17 ? 17 : need <= 21 ? 21 : 25;
         if (type == 2) url = info.getJSONObject("downloads").getJSONObject("server").getString("url");
       }
       if (type == 0) {
-        JSONArray b = new JSONArray(Java.get(PAPER + "/versions/" + ver + "/builds"));
-        JSONObject pick = b.getJSONObject(0);
-        for (int i = 0; i < b.length(); i++) if (b.getJSONObject(i).getString("channel").equals("STABLE")) { pick = b.getJSONObject(i); break; }
+        JSONArray l = new JSONArray(Java.get(PAPER + "/versions/" + ver + "/builds"));
+        JSONObject pick = l.getJSONObject(0);
+        for (int i = 0; i < l.length(); i++) if (l.getJSONObject(i).getString("channel").equals("STABLE")) { pick = l.getJSONObject(i); break; }
         url = pick.getJSONObject("downloads").getJSONObject("server:default").getString("url");
       } else if (type == 1) url = PURPUR + "/" + ver + "/latest/download";
       if (url == null) throw new IOException("Server jar tidak tersedia");
       if (!new File(files, "java" + java + ".ok").exists()) Java.install(files, java);
       Srv.add("Download server.jar...");
       Java.download(url, new File(dir, "server.jar"));
-      sp.edit().putInt("java", java).putString("jar", "server.jar").apply();
-      Srv.add("Siap! Tekan Start di Home");
-    } finally { busy = false; } });
-  }
-  void startup() {
-    btn(body, "⬇ Install server (pilih versi)", this::chooseType);
-    text("Java terpilih: " + sp.getInt("java", 21) + "  |  RAM: " + sp.getInt("ram", 1024) + " MB\nJar: " + sp.getString("jar", "server.jar"));
-    for (int v : new int[]{17, 21, 25}) {
-      boolean ok = new File(getFilesDir(), "java" + v + ".ok").exists();
-      btn(body, (ok ? "Pakai Java " : "Install Java ") + v, () -> {
-        sp.edit().putInt("java", v).apply();
-        if (ok) open(this::startup); else { open(this::terminal); bg(() -> Java.install(getFilesDir(), v)); }
-      });
-    }
-    btn(body, "Ubah RAM (MB)", () -> ask("RAM MB (HP 32-bit maks ±1024)", "" + sp.getInt("ram", 1024), s -> { sp.edit().putInt("ram", Integer.parseInt(s)).apply(); open(this::startup); }));
-    btn(body, "Nama jar", () -> ask("Nama jar", sp.getString("jar", "server.jar"), s -> { sp.edit().putString("jar", s).apply(); open(this::startup); }));
-    btn(body, "Argumen JVM", () -> ask("Argumen JVM", sp.getString("args", ""), s -> sp.edit().putString("args", s).apply()));
-  }
-  void network() {
-    StringBuilder s = new StringBuilder("IP lokal:\n");
-    safe(() -> { for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
-      for (InetAddress a : Collections.list(n.getInetAddresses())) if (a instanceof Inet4Address && !a.isLoopbackAddress()) s.append(n.getName()).append(": ").append(a.getHostAddress()).append('\n'); });
-    text(s.toString());
-    for (String k : new String[]{"server-port", "max-players", "motd", "online-mode"}) btn(body, "Ubah " + k, () -> safe(() -> {
-      File f = new File(server, "server.properties"); Properties p = new Properties();
-      if (f.exists()) try (InputStream in = new FileInputStream(f)) { p.load(in); }
-      ask(k, p.getProperty(k, ""), v -> { p.setProperty(k, v); try (OutputStream o = new FileOutputStream(f)) { p.store(o, null); } });
-    }));
-  }
-  void plugins() {
-    File d = new File(server, "plugins"); d.mkdirs();
-    text("Butuh server Paper/Spigot/Purpur. Tap = aktif/nonaktif, tahan = hapus. Restart server setelah ubah.");
-    btn(body, "+ Download dari URL", () -> ask("Link langsung .jar", "https://", s -> {
-      String n = new File(new URL(s).getPath()).getName();
-      if (!n.endsWith(".jar")) { toast("Link harus berakhiran .jar"); return; }
-      bg(() -> { Java.download(s, new File(d, n)); runOnUiThread(() -> open(this::plugins)); });
-    }));
-    btn(body, "+ Upload dari HP", () -> { cwd = d; pick(); });
-    for (File f : d.listFiles(x -> x.isFile())) {
-      Button x = btn(body, (f.getName().endsWith(".jar") ? "✅ " : "⛔ ") + f.getName(), () -> {
-        String p = f.getPath(); f.renameTo(new File(p.endsWith(".off") ? p.substring(0, p.length() - 4) : p + ".off")); open(this::plugins);
-      });
-      x.setOnLongClickListener(v -> { new AlertDialog.Builder(this).setMessage("Hapus " + f.getName() + "?").setPositiveButton("Hapus", (a, w) -> { f.delete(); open(this::plugins); }).setNegativeButton("Batal", null).show(); return true; });
-    }
+      sp.edit().putInt("java", java).apply();
+      Srv.add("Siap! Tekan Start");
+    });
   }
 }

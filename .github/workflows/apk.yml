@@ -1,5 +1,9 @@
 name: APK
-on: [push, workflow_dispatch]
+on:
+  push: { branches: [main, master] }
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,5 +14,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
       - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with: { name: MCPanel-apk, path: app/build/outputs/apk/debug/*.apk }
+      - name: Upload ke Release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp app/build/outputs/apk/debug/*.apk MCPanel.apk
+          V=$((GITHUB_RUN_NUMBER+100))
+          gh release create "v$V" MCPanel.apk --title "MC Panel 2.$V" --notes "Build otomatis" --target "$GITHUB_SHA" --latest
