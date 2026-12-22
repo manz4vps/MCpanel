@@ -1,5 +1,6 @@
 package id.mcpanel;
 import java.lang.Process;
+import java.lang.Process;
 import android.app.*; import android.content.Intent; import android.os.*;
 import java.io.*; import java.util.*;
 
