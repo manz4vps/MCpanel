@@ -21,18 +21,18 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(this, "N");
     web.loadUrl("file:///android_asset/index.html");
     setContentView(web);
-    checkUpdate();
+    checkUpdate(false);
   }
-  void checkUpdate() {
+  void checkUpdate(boolean manual) {
     new Thread(() -> { try {
       JSONObject rel = new JSONObject(Java.get("https://api.github.com/repos/" + getString(R.string.repo) + "/releases/latest"));
       int latest = Integer.parseInt(rel.getString("tag_name").substring(1));
-      if (latest <= getPackageManager().getPackageInfo(getPackageName(), 0).versionCode) return;
+      if (latest <= getPackageManager().getPackageInfo(getPackageName(), 0).versionCode) { if (manual) toast("App sudah versi terbaru"); return; }
       String url = rel.getJSONArray("assets").getJSONObject(0).getString("browser_download_url");
       runOnUiThread(() -> { if (!isFinishing()) new android.app.AlertDialog.Builder(this).setTitle("Update tersedia")
         .setMessage("Versi 2." + latest + " sudah rilis. Update sekarang?").setNegativeButton("Nanti", null)
         .setPositiveButton("Update", (d, w) -> update(url)).show(); });
-    } catch (Exception e) { Srv.add("Cek update gagal: " + e); } }).start();
+    } catch (Exception e) { Srv.add("Cek update gagal: " + e); if (manual) toast("Cek update gagal: " + e); } }).start();
   }
   void update(String url) {
     if (Srv.running()) { toast("Stop server dulu, lalu buka ulang app"); return; }
@@ -101,6 +101,7 @@ public class MainActivity extends Activity {
         case "clear": synchronized (Srv.class) { Srv.log.setLength(0); } break;
         case "java": { int v = Integer.parseInt(x); if (Srv.running()) { toast("Stop server dulu"); break; }
           sp.edit().putInt("java", v).apply(); if (!new File(getFilesDir(), "java" + v + ".ok").exists()) bg(() -> Java.install(getFilesDir(), v)); break; }
+        case "update": toast("Mengecek update..."); checkUpdate(true); break;
         case "cmd": Srv.send(x); break;
         case "kill": if (Srv.running()) Srv.proc.destroy(); break;
         case "start": return start();

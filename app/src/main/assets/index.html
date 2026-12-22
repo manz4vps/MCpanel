@@ -118,7 +118,7 @@ function more(f,p){const a=[['Rename',()=>{const n=prompt('Nama baru',f.n);if(n)
 function edit(p,t){$('m').textContent='';el('small',p);const a=el('textarea','');a.rows=18;a.value=t;el('button','Simpan','g',()=>{c('save',p,a.value);show()});el('button','Batal','s',show)}
 function versions(v){const s=$('ver');if(!s)return;s.textContent='';v.forEach(x=>el('option',x,'',0,s))}
 function show(){$('m').textContent='';$('nav').textContent='';$('title').textContent=tab;
- Object.keys(pages).forEach((n,i)=>{if(i==0)el('span','Menu','lbl',0,$('nav'));if(i==2)el('span','Server','lbl',0,$('nav'));el('p',n,n==tab?'on':'',()=>go(n),$('nav'))});pages[tab]();tick()}
+ Object.keys(pages).forEach((n,i)=>{if(i==0)el('span','Menu','lbl',0,$('nav'));if(i==2)el('span','Server','lbl',0,$('nav'));el('p',n,n==tab?'on':'',()=>go(n),$('nav'))});el('p','App Update','',()=>{menu(0);c('update')},$('nav'));pages[tab]();tick()}
 function set(i,v){if($(i))$(i).textContent=v}
 function tick(){const s=JSON.parse(c('state')),n=j('servers').length;set('sub',s.server+' • '+(s.on?'ONLINE':'OFFLINE'));
  if(again&&!s.on){again=false;start()}
